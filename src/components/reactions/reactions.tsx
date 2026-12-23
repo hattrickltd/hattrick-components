@@ -83,6 +83,25 @@ export class Reactions {
     if (this._addDropdown) this._addDropdown.hidden = true;
   }
 
+  /** Sends the token when the page has one, otherwise the auth cookie, with the CSRF header the API needs for it on a POST. */
+  private authInit(method: "GET" | "POST"): RequestInit {
+    const headers: Record<string, string> = { "Content-Type": "application/json" };
+
+    const token = this.token ?? (window as any).HT?.ngHattrick?.userToken;
+    if (token) headers["hattrick-auth-token"] = token;
+
+    const csrfToken = document.cookie.match(/(?:^|;\s*)hattrick-auth-csrf=([^;]*)/)?.[1];
+    if (method !== "GET" && csrfToken) headers["X-CSRF-Token"] = decodeURIComponent(csrfToken);
+
+    return {
+      method,
+      headers,
+      // The API is on m.<host>, so the auth cookie only goes along when asked for.
+      // Other hosts get a "*" CORS reply, which a credentialed request can't use.
+      credentials: location.hostname.endsWith("hattrick.org") ? "include" : "same-origin",
+    };
+  }
+
   private calculateUnusedReactions() {
     this._unusedReactions = Object.keys(this.reactionTypes)
       .filter(
@@ -113,11 +132,7 @@ export class Reactions {
     forceUpdate(this);
 
     fetch(`${this._apiRoot}/emoteReaction/toggleReaction`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "hattrick-auth-token": this.token ?? (window as any).HT?.ngHattrick?.userToken,
-      },
+      ...this.authInit("POST"),
       body: JSON.stringify({
         sourceTypeId: this.sourceTypeId,
         sourceId: this.sourceId,
@@ -183,13 +198,7 @@ export class Reactions {
             sourceTypeId: this.sourceTypeId.toString(),
             sourceId: this.sourceId.toString(),
           }),
-        {
-          method: "GET",
-          headers: {
-            "Content-Type": "application/json",
-            "hattrick-auth-token": this.token ?? (window as any).HT?.ngHattrick?.userToken,
-          },
-        },
+        this.authInit("GET"),
       )
         .then((res) => res.json())
         .then((users: Array<IReactionUser>) => {

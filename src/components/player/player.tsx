@@ -72,11 +72,12 @@ export class Player {
       this.timeout = undefined;
 
       if (!this._loading) {
-        let init: RequestInit;
-
-        if (this.token) {
-          init = { headers: { "hattrick-auth-token": this.token } };
-        }
+        const init: RequestInit = {
+          // The API is on m.<host>, so the auth cookie only goes along when asked for.
+          // Other hosts get a "*" CORS reply, which a credentialed request can't use.
+          credentials: location.hostname.endsWith("hattrick.org") ? "include" : "same-origin",
+          headers: this.token ? { "hattrick-auth-token": this.token } : undefined,
+        };
 
         this._loading = fetch(
           `${this._apiRoot}/popup/player/${this.playerId}?languageId=${this.languageId}&countryId=${this.countryId}`,
